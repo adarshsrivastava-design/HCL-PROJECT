@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Optional local database & large raw archives (keep directory structure)
+*.db
+*.sqlite
+data/raw/*.zip
+!data/raw/.gitkeep
+data/processed/*.csv
+!data/processed/official_stats_verification.csv
+!data/processed/.gitkeep
+
+# Power BI temp/cache
+*.pbix.bak
+powerbi/.pbi/

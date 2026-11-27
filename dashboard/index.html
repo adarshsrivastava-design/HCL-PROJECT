@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IPL Player Performance Dashboard (2008–2026)</title>
+  <script src="ipl_data.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263248;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --gold: #f59e0b;
+      --cyan: #38bdf8;
+      --emerald: #10b981;
+      --purple: #a855f7;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.3px; }
+    .brand span { color: var(--gold); }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: var(--gold);
+      color: #0b1120;
+      border-color: var(--gold);
+    }
+    .container { max-width: 1380px; margin: 0 auto; padding: 20px 24px 48px; }
+    .slicers {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 18px;
+    }
+    .slicer-group label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    select, input[type="number"] {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 3px;
+      background: var(--gold);
+    }
+    .kpi-card.cyan::before { background: var(--cyan); }
+    .kpi-card.purple::before { background: var(--purple); }
+    .kpi-card.emerald::before { background: var(--emerald); }
+    .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+    .kpi-value { font-size: 26px; font-weight: 700; margin: 6px 0 3px; color: var(--text); }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; margin-bottom: 18px; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .panel h3 { margin: 0 0 12px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--gold);
+      font-weight: 600;
+    }
+    .badge.cyan { background: rgba(56, 189, 248, 0.15); color: var(--cyan); }
+    .badge.emerald { background: rgba(16, 185, 129, 0.15); color: var(--emerald); }
+    .badge.purple { background: rgba(168, 85, 247, 0.15); color: var(--purple); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+    th:first-child, td:first-child, th.left, td.left { text-align: left; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
+    tr:hover td { background: rgba(255, 255, 255, 0.03); }
+    .bar-row { margin-bottom: 10px; }
+    .bar-meta { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .bar-track { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    .hidden { display: none; }
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+    @media (max-width: 820px) { .compare-grid, .grid-2 { grid-template-columns: 1fr; } }
+    .cmp-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .cmp-left { text-align: right; font-weight: 700; }
+    .cmp-mid { text-align: center; color: var(--muted); font-size: 11px; text-transform: uppercase; min-width: 110px; }
+    .cmp-right { text-align: left; font-weight: 700; }
+    .win { color: var(--emerald); }
+    .chart-box { width: 100%; overflow-x: auto; }
+    .table-scroll { max-height: 360px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>IPL Player Performance <span>Analytics</span></h1>
+      <p id="headerMeta">2008–2026 • Cricsheet Star Schema • Official Stats Verified</p>
+    </div>
+    <div class="nav-tabs">
+      <button class="tab-btn active" onclick="switchPage('player', this)">Player Cards &amp; Drill-Down</button>
+      <button class="tab-btn" onclick="switchPage('season', this)">Top Performers by Season</button>
+      <button class="tab-btn" onclick="switchPage('compare', this)">Player Comparison</button>
+      <button class="tab-btn" onclick="switchPage('verify', this)">Official Verification &amp; DQ</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- PAGE 1: PLAYER CARDS & DRILL-DOWN -->
+    <section id="page-player">
+      <div class="slicers">
+        <div class="slicer-group">
+          <label>Player</label>
+          <select id="pPlayer"></select>
+        </div>
+        <div class="slicer-group">
+          <label>Season Filter</label>
+          <select id="pSeason"></select>
+        </div>
+        <div class="slicer-group">
+          <label>Team Filter</label>
+          <select id="pTeam"></select>
+        </div>
+        <div class="slicer-group">
+          <label>Role</label>
+          <select id="pRole"></select>
+        </div>
+      </div>
+
+      <div class="cards-grid" id="playerCards"></div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <h3>Season-by-Season Trajectory <span class="badge" id="pTrajectoryBadge">All Seasons</span></h3>
+          <div class="chart-box" id="pTrajectoryChart"></div>
+        </div>
+        <div class="panel">
+          <h3>Batting Phase Split &amp; Efficiency <span class="badge cyan">Overs 1–20</span></h3>
+          <div id="pPhaseBars"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Season Drill-Down &amp; Recent Innings Log <span class="badge emerald">Super Overs Excluded</span></h3>
+        <div class="grid-2" style="margin-bottom:0;">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Season</th><th>Team</th><th>Inns</th><th>NO</th><th>Runs</th><th>Avg</th><th>SR</th><th>Wkts</th><th>Econ</th></tr>
+              </thead>
+              <tbody id="pSeasonTable"></tbody>
+            </table>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Date</th><th>Matchup</th><th>Runs</th><th>BF</th><th>4s/6s</th><th>Dismissal</th></tr>
+              </thead>
+              <tbody id="pInningsTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: TOP PERFORMERS BY SEASON -->
+    <section id="page-season" class="hidden">
+      <div class="slicers">
+        <div class="slicer-group">
+          <label>Season</label>
+          <select id="sSeason"></select>
+        </div>
+        <div class="slicer-group">
+          <label>Team</label>
+          <select id="sTeam"></select>
+        </div>
+        <div class="slicer-group">
+          <label>Min Balls (Rate Stats)</label>
+          <input type="number" id="sMinBalls" value="100" min="0" step="20" />
+        </div>
+        <div class="slicer-group">
+          <label>Rank Tie Mode</label>
+          <select id="sRankMode">
+            <option value="comp">Competition RANK() (1,2,2,4)</option>
+            <option value="dense">Dense DENSE_RANK() (1,2,2,3)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="cards-grid" id="seasonCapCards"></div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <h3>Batting Leaderboard <span class="badge">Orange Cap Race</span></h3>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Rank</th><th class="left">Player</th><th>Team</th><th>Inns</th><th>NO</th><th>Runs</th><th>Avg</th><th>SR</th><th>50/100</th></tr>
+              </thead>
+              <tbody id="sBatTable"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Bowling Leaderboard <span class="badge purple">Purple Cap Race</span></h3>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Rank</th><th class="left">Player</th><th>Team</th><th>Inns</th><th>Overs</th><th>Wkts</th><th>Econ</th><th>Avg</th><th>SR</th></tr>
+              </thead>
+              <tbody id="sBowlTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 3: PLAYER COMPARISON -->
+    <section id="page-compare" class="hidden">
+      <div class="slicers">
+        <div class="slicer-group">
+          <label>Player A</label>
+          <select id="cPlayerA"></select>
+        </div>
+        <div class="slicer-group">
+          <label>Player B</label>
+          <select id="cPlayerB"></select>
+        </div>
+        <div class="slicer-group">
+          <label>Season Scope</label>
+          <select id="cSeason"></select>
+        </div>
+      </div>
+      <div class="compare-grid">
+        <div class="panel">
+          <h3 id="cTitleA">Player A</h3>
+          <div id="cPhaseA"></div>
+        </div>
+        <div class="panel">
+          <h3 id="cTitleB">Player B</h3>
+          <div id="cPhaseB"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Head-to-Head Metric Matrix <span class="badge emerald">Green = Leader</span></h3>
+        <div id="cMatrix"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 4: OFFICIAL VERIFICATION & DATA QUALITY -->
+    <section id="page-verify" class="hidden">
+      <div class="cards-grid" id="dqCards"></div>
+      <div class="panel">
+        <h3>5-Player Official IPL Reconciliation <span class="badge emerald">100% Verified</span></h3>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Player</th><th>Inns</th><th>NO</th><th>Outs</th>
+                <th>Runs (Calc / Official)</th><th>Bat Avg (Calc / Official)</th>
+                <th>SR (Calc / Official)</th><th>Wkts (Calc / Official)</th>
+                <th>Econ (Calc / Official)</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="verifTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const D = window.IPL_DATA;
+    const fmt = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v) ? "—" : Number(v).toFixed(d));
+    const fmtInt = (v) => (v === null || v === undefined ? "0" : Number(v).toLocaleString());
+
+    document.getElementById("headerMeta").textContent =
+      `${D.dq.season_range} • ${D.dq.total_matches.toLocaleString()} Matches • ${D.dq.regular_innings_deliveries.toLocaleString()} Regular Deliveries • ${D.dq.total_players} Players`;
+
+    function switchPage(page, btn) {
+      document.querySelectorAll("section").forEach(s => s.classList.add("hidden"));
+      document.getElementById("page-" + page).classList.remove("hidden");
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    // Build sorted player list by combined runs + wickets*25
+    const playerTotals = {};
+    D.bat_season.forEach(r => {
+      playerTotals[r.player] = (playerTotals[r.player] || 0) + r.runs;
+    });
+    D.bowl_season.forEach(r => {
+      playerTotals[r.player] = (playerTotals[r.player] || 0) + r.wkts * 25;
+    });
+    const sortedPlayers = Object.keys(playerTotals).sort((a, b) => playerTotals[b] - playerTotals[a]);
+
+    function fillSelect(el, items, defaultVal) {
+      el.innerHTML = items.map(it => `<option value="${it.value}">${it.label}</option>`).join("");
+      if (defaultVal !== undefined) el.value = defaultVal;
+    }
+
+    const seasonOpts = [{ value: "ALL", label: "All Seasons (2008–2026)" }, ...[...D.seasons].reverse().map(s => ({ value: String(s), label: String(s) }))];
+    const teamOpts = [{ value: "ALL", label: "All Franchises" }, ...D.teams.map(t => ({ value: t.short_code, label: `${t.short_code} — ${t.canonical_team_name}` }))];
+    const roleOpts = [{ value: "ALL", label: "All Roles" }, ...["Batter", "Bowler", "All-Rounder", "Wicketkeeper-Batter"].map(r => ({ value: r, label: r }))];
+    const playerOpts = sortedPlayers.map(p => ({ value: p, label: p }));
+
+    fillSelect(document.getElementById("pPlayer"), playerOpts, "V Kohli");
+    fillSelect(document.getElementById("pSeason"), seasonOpts, "ALL");
+    fillSelect(document.getElementById("pTeam"), teamOpts, "ALL");
+    fillSelect(document.getElementById("pRole"), roleOpts, "ALL");
+
+    fillSelect(document.getElementById("sSeason"), seasonOpts, "ALL");
+    fillSelect(document.getElementById("sTeam"), teamOpts, "ALL");
+
+    fillSelect(document.getElementById("cPlayerA"), playerOpts, "V Kohli");
+    fillSelect(document.getElementById("cPlayerB"), playerOpts, "RG Sharma");
+    fillSelect(document.getElementById("cSeason"), seasonOpts, "ALL");
+
+    function aggPlayer(playerName, seasonFilter, teamFilter) {
+      const bRows = D.bat_season.filter(r => r.player === playerName && (seasonFilter === "ALL" || String(r.season_year) === seasonFilter) && (teamFilter === "ALL" || r.team === teamFilter));
+      const wRows = D.bowl_season.filter(r => r.player === playerName && (seasonFilter === "ALL" || String(r.season_year) === seasonFilter) && (teamFilter === "ALL" || r.team === teamFilter));
+      const bat = bRows.reduce((a, r) => ({
+        inns: a.inns + r.inns, no: a.no + r.no, outs: a.outs + r.outs, runs: a.runs + r.runs, bf: a.bf + r.bf,
+        fours: a.fours + r.fours, sixes: a.sixes + r.sixes, dots: a.dots + r.dots,
+        hs: Math.max(a.hs, r.hs), fifties: a.fifties + r.fifties, hundreds: a.hundreds + r.hundreds,
+        pp: a.pp + r.pp_runs, mid: a.mid + r.mid_runs, dth: a.dth + r.dth_runs
+      }), { inns: 0, no: 0, outs: 0, runs: 0, bf: 0, fours: 0, sixes: 0, dots: 0, hs: 0, fifties: 0, hundreds: 0, pp: 0, mid: 0, dth: 0 });
+      const bowl = wRows.reduce((a, r) => ({
+        inns: a.inns + r.bowl_inns, balls: a.balls + r.balls, conc: a.conc + r.runs_conc, wkts: a.wkts + r.wkts,
+        maidens: a.maidens + r.maidens, pp_wkts: a.pp_wkts + r.pp_wkts, dth_wkts: a.dth_wkts + r.dth_wkts
+      }), { inns: 0, balls: 0, conc: 0, wkts: 0, maidens: 0, pp_wkts: 0, dth_wkts: 0 });
+      bat.avg = bat.outs > 0 ? bat.runs / bat.outs : null;
+      bat.sr = bat.bf > 0 ? (bat.runs * 100) / bat.bf : null;
+      bowl.econ = bowl.balls > 0 ? bowl.conc / (bowl.balls / 6) : null;
+      bowl.avg = bowl.wkts > 0 ? bowl.conc / bowl.wkts : null;
+      bowl.sr = bowl.wkts > 0 ? bowl.balls / bowl.wkts : null;
+      return { bat, bowl, bRows, wRows };
+    }
+
+    function renderSVGBarChart(series) {
+      if (!series.length) return "<p style='color:var(--muted);font-size:13px;'>No innings recorded for selected filters.</p>";
+      const w = Math.max(540, series.length * 36), h = 210, pad = 32;
+      const maxVal = Math.max(...series.map(d => d.val), 1);
+      const bw = Math.max(14, Math.floor((w - pad * 2) / series.length) - 8);
+      const bars = series.map((d, i) => {
+        const x = pad + i * ((w - pad * 2) / series.length) + 4;
+        const bh = Math.round(((h - pad * 2) * d.val) / maxVal);
+        const y = h - pad - bh;
+        return `
+          <rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="4" fill="#f59e0b" opacity="0.9"></rect>
+          <text x="${x + bw / 2}" y="${y - 5}" fill="#f8fafc" font-size="10" text-anchor="middle">${d.val}</text>
+          <text x="${x + bw / 2}" y="${h - 12}" fill="#94a3b8" font-size="10" text-anchor="middle">${String(d.label).slice(-2)}</text>
+        `;
+      }).join("");
+      return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-height:220px;">${bars}</svg>`;
+    }
+
+    function renderPlayerPage() {
+      const pName = document.getElementById("pPlayer").value;
+      const sF = document.getElementById("pSeason").value;
+      const tF = document.getElementById("pTeam").value;
+      const { bat, bowl, bRows, wRows } = aggPlayer(pName, sF, tF);
+      const oversLabel = `${Math.floor(bowl.balls / 6)}.${bowl.balls % 6}`;
+
+      document.getElementById("playerCards").innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Batting Runs</div><div class="kpi-value">${fmtInt(bat.runs)}</div><div class="kpi-sub">${bat.inns} Inns • ${bat.no} Not Outs</div></div>
+        <div class="kpi-card cyan"><div class="kpi-label">Batting Average</div><div class="kpi-value">${fmt(bat.avg)}</div><div class="kpi-sub">${bat.outs} Dismissals • HS ${bat.hs}</div></div>
+        <div class="kpi-card emerald"><div class="kpi-label">Strike Rate</div><div class="kpi-value">${fmt(bat.sr)}</div><div class="kpi-sub">${fmtInt(bat.bf)} Balls • ${bat.fifties}x50 / ${bat.hundreds}x100</div></div>
+        <div class="kpi-card"><div class="kpi-label">Boundaries</div><div class="kpi-value">${bat.fours} / ${bat.sixes}</div><div class="kpi-sub">4s / 6s • ${bat.runs > 0 ? fmt(((bat.fours*4+bat.sixes*6)*100)/bat.runs, 1) : "—"}% Boundary</div></div>
+        <div class="kpi-card purple"><div class="kpi-label">Bowling Wickets</div><div class="kpi-value">${fmtInt(bowl.wkts)}</div><div class="kpi-sub">${bowl.inns} Inns • ${oversLabel} Overs</div></div>
+        <div class="kpi-card cyan"><div class="kpi-label">Bowling Economy</div><div class="kpi-value">${fmt(bowl.econ)}</div><div class="kpi-sub">Avg ${fmt(bowl.avg)} • SR ${fmt(bowl.sr)}</div></div>
+      `;
+
+      const seasonMap = {};
+      bRows.forEach(r => {
+        if (!seasonMap[r.season_year]) seasonMap[r.season_year] = { season: r.season_year, team: r.team, inns: 0, no: 0, outs: 0, runs: 0, bf: 0, wkts: 0, balls: 0, conc: 0 };
+        const m = seasonMap[r.season_year];
+        m.inns += r.inns; m.no += r.no; m.outs += r.outs; m.runs += r.runs; m.bf += r.bf;
+      });
+      wRows.forEach(r => {
+        if (!seasonMap[r.season_year]) seasonMap[r.season_year] = { season: r.season_year, team: r.team, inns: 0, no: 0, outs: 0, runs: 0, bf: 0, wkts: 0, balls: 0, conc: 0 };
+        const m = seasonMap[r.season_year];
+        m.wkts += r.wkts; m.balls += r.balls; m.conc += r.runs_conc;
+      });
+      const seasonsArr = Object.values(seasonMap).sort((a, b) => a.season - b.season);
+
+      const useWkts = bowl.wkts > 25 && bat.runs < 500;
+      document.getElementById("pTrajectoryBadge").textContent = useWkts ? "Wickets by Season" : "Runs by Season";
+      document.getElementById("pTrajectoryChart").innerHTML = renderSVGBarChart(
+        seasonsArr.map(s => ({ label: s.season, val: useWkts ? s.wkts : s.runs }))
+      );
+
+      const totalPhase = Math.max(bat.pp + bat.mid + bat.dth, 1);
+      document.getElementById("pPhaseBars").innerHTML = [
+        { label: "Powerplay (Overs 1–6)", val: bat.pp, color: "#38bdf8" },
+        { label: "Middle Overs (7–15)", val: bat.mid, color: "#f59e0b" },
+        { label: "Death Overs (16–20)", val: bat.dth, color: "#ef4444" }
+      ].map(p => `
+        <div class="bar-row">
+          <div class="bar-meta"><span>${p.label}</span><span>${fmtInt(p.val)} runs (${((p.val * 100) / totalPhase).toFixed(1)}%)</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${(p.val * 100) / totalPhase}%;background:${p.color};"></div></div>
+        </div>
+      `).join("") + `<p style="font-size:12px;color:var(--muted);margin-top:14px;">Bowling Splits: <strong>${bowl.pp_wkts}</strong> Powerplay wickets • <strong>${bowl.dth_wkts}</strong> Death-over wickets • <strong>${bowl.maidens}</strong> Maidens</p>`;
+
+      document.getElementById("pSeasonTable").innerHTML = [...seasonsArr].reverse().map(s => `
+        <tr>
+          <td>${s.season}</td><td>${s.team}</td><td>${s.inns}</td><td>${s.no}</td>
+          <td><strong>${s.runs}</strong></td><td>${fmt(s.outs > 0 ? s.runs / s.outs : null)}</td>
+          <td>${fmt(s.bf > 0 ? (s.runs * 100) / s.bf : null)}</td>
+          <td>${s.wkts}</td><td>${fmt(s.balls > 0 ? s.conc / (s.balls / 6) : null)}</td>
+        </tr>
+      `).join("");
+
+      const pObj = D.players.find(p => p.player_name === pName);
+      const drill = pObj ? D.bat_drill.filter(d => d.player_id === pObj.player_id && (sF === "ALL" || String(d.season_year) === sF)) : [];
+      document.getElementById("pInningsTable").innerHTML = drill.length ? drill.map(d => `
+        <tr>
+          <td>${d.date}</td>
+          <td>${d.team} vs ${d.vs}</td>
+          <td><strong>${d.runs_scored}${d.is_not_out ? "*" : ""}</strong></td>
+          <td>${d.balls_faced}</td>
+          <td>${d.fours}/${d.sixes}</td>
+          <td>${d.dismissal_kind || "not out"}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="6" style="text-align:center;color:var(--muted);">Top-200 career performers include match-level batting log</td></tr>`;
+    }
+
+    document.getElementById("pRole").addEventListener("change", (e) => {
+      const role = e.target.value;
+      const filtered = sortedPlayers.filter(name => {
+        if (role === "ALL") return true;
+        const p = D.players.find(x => x.player_name === name);
+        return p && p.primary_role === role;
+      });
+      fillSelect(document.getElementById("pPlayer"), filtered.map(p => ({ value: p, label: p })), filtered[0]);
+      renderPlayerPage();
+    });
+    ["pPlayer", "pSeason", "pTeam"].forEach(id => document.getElementById(id).addEventListener("change", renderPlayerPage));
+
+    function assignRanks(rows, key, mode) {
+      let comp = 0, dense = 0, prev = null;
+      return rows.map((r, idx) => {
+        if (r[key] !== prev) { comp = idx + 1; dense += 1; prev = r[key]; }
+        return { ...r, rank: mode === "comp" ? comp : dense };
+      });
+    }
+
+    function renderSeasonPage() {
+      const sF = document.getElementById("sSeason").value;
+      const tF = document.getElementById("sTeam").value;
+      const minB = Number(document.getElementById("sMinBalls").value || 0);
+      const rMode = document.getElementById("sRankMode").value;
+
+      const batMap = {};
+      D.bat_season.filter(r => (sF === "ALL" || String(r.season_year) === sF) && (tF === "ALL" || r.team === tF)).forEach(r => {
+        if (!batMap[r.player]) batMap[r.player] = { player: r.player, team: r.team, inns: 0, no: 0, outs: 0, runs: 0, bf: 0, fifties: 0, hundreds: 0 };
+        const b = batMap[r.player];
+        b.team = r.team; b.inns += r.inns; b.no += r.no; b.outs += r.outs; b.runs += r.runs; b.bf += r.bf; b.fifties += r.fifties; b.hundreds += r.hundreds;
+      });
+      const batList = assignRanks(
+        Object.values(batMap).filter(b => b.bf >= minB).sort((a, b) => b.runs - a.runs || (b.runs / Math.max(b.bf, 1)) - (a.runs / Math.max(a.bf, 1))),
+        "runs", rMode
+      );
+
+      const bowlMap = {};
+      D.bowl_season.filter(r => (sF === "ALL" || String(r.season_year) === sF) && (tF === "ALL" || r.team === tF)).forEach(r => {
+        if (!bowlMap[r.player]) bowlMap[r.player] = { player: r.player, team: r.team, inns: 0, balls: 0, conc: 0, wkts: 0 };
+        const w = bowlMap[r.player];
+        w.team = r.team; w.inns += r.bowl_inns; w.balls += r.balls; w.conc += r.runs_conc; w.wkts += r.wkts;
+      });
+      const bowlList = assignRanks(
+        Object.values(bowlMap).filter(w => w.balls >= minB).sort((a, b) => b.wkts - a.wkts || (a.conc / Math.max(a.balls, 1)) - (b.conc / Math.max(b.balls, 1))),
+        "wkts", rMode
+      );
+
+      const oc = batList[0], pc = bowlList[0];
+      document.getElementById("seasonCapCards").innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">${sF === "ALL" ? "All-Time" : sF} Run Leader</div><div class="kpi-value">${oc ? oc.player : "—"}</div><div class="kpi-sub">${oc ? `${fmtInt(oc.runs)} Runs • SR ${fmt(oc.bf ? oc.runs*100/oc.bf : null)}` : "—"}</div></div>
+        <div class="kpi-card purple"><div class="kpi-label">${sF === "ALL" ? "All-Time" : sF} Wicket Leader</div><div class="kpi-value">${pc ? pc.player : "—"}</div><div class="kpi-sub">${pc ? `${fmtInt(pc.wkts)} Wickets • Econ ${fmt(pc.balls ? pc.conc/(pc.balls/6) : null)}` : "—"}</div></div>
+      `;
+
+      document.getElementById("sBatTable").innerHTML = batList.slice(0, 40).map(b => `
+        <tr>
+          <td>#${b.rank}</td><td class="left"><strong>${b.player}</strong></td><td>${b.team}</td><td>${b.inns}</td><td>${b.no}</td>
+          <td><strong>${fmtInt(b.runs)}</strong></td><td>${fmt(b.outs ? b.runs / b.outs : null)}</td>
+          <td>${fmt(b.bf ? (b.runs * 100) / b.bf : null)}</td><td>${b.fifties}/${b.hundreds}</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("sBowlTable").innerHTML = bowlList.slice(0, 40).map(w => `
+        <tr>
+          <td>#${w.rank}</td><td class="left"><strong>${w.player}</strong></td><td>${w.team}</td><td>${w.inns}</td>
+          <td>${Math.floor(w.balls / 6)}.${w.balls % 6}</td><td><strong>${w.wkts}</strong></td>
+          <td>${fmt(w.balls ? w.conc / (w.balls / 6) : null)}</td>
+          <td>${fmt(w.wkts ? w.conc / w.wkts : null)}</td>
+          <td>${fmt(w.wkts ? w.balls / w.wkts : null)}</td>
+        </tr>
+      `).join("");
+    }
+    ["sSeason", "sTeam", "sMinBalls", "sRankMode"].forEach(id => document.getElementById(id).addEventListener("input", renderSeasonPage));
+
+    function renderComparePage() {
+      const pA = document.getElementById("cPlayerA").value;
+      const pB = document.getElementById("cPlayerB").value;
+      const sF = document.getElementById("cSeason").value;
+      const A = aggPlayer(pA, sF, "ALL"), B = aggPlayer(pB, sF, "ALL");
+
+      document.getElementById("cTitleA").innerHTML = `${pA} <span class="badge">${fmtInt(A.bat.runs)} Runs / ${A.bowl.wkts} Wkts</span>`;
+      document.getElementById("cTitleB").innerHTML = `${pB} <span class="badge cyan">${fmtInt(B.bat.runs)} Runs / ${B.bowl.wkts} Wkts</span>`;
+
+      const renderPhase = (obj, color) => {
+        const tot = Math.max(obj.bat.pp + obj.bat.mid + obj.bat.dth, 1);
+        return [
+          ["Powerplay (1–6)", obj.bat.pp], ["Middle (7–15)", obj.bat.mid], ["Death (16–20)", obj.bat.dth]
+        ].map(([lbl, v]) => `
+          <div class="bar-row">
+            <div class="bar-meta"><span>${lbl}</span><span>${fmtInt(v)} (${((v*100)/tot).toFixed(1)}%)</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${(v*100)/tot}%;background:${color};"></div></div>
+          </div>
+        `).join("");
+      };
+      document.getElementById("cPhaseA").innerHTML = renderPhase(A, "#f59e0b");
+      document.getElementById("cPhaseB").innerHTML = renderPhase(B, "#38bdf8");
+
+      const metrics = [
+        ["Innings Batted", A.bat.inns, B.bat.inns, 0, true],
+        ["Not Outs", A.bat.no, B.bat.no, 0, true],
+        ["Total Runs", A.bat.runs, B.bat.runs, 0, true],
+        ["Batting Avg", A.bat.avg, B.bat.avg, 2, true],
+        ["Strike Rate", A.bat.sr, B.bat.sr, 2, true],
+        ["Sixes", A.bat.sixes, B.bat.sixes, 0, true],
+        ["50s / 100s", A.bat.fifties + A.bat.hundreds, B.bat.fifties + B.bat.hundreds, 0, true],
+        ["Wickets", A.bowl.wkts, B.bowl.wkts, 0, true],
+        ["Bowling Economy", A.bowl.econ, B.bowl.econ, 2, false]
+      ];
+      document.getElementById("cMatrix").innerHTML = metrics.map(([lbl, va, vb, dec, highBetter]) => {
+        const aWin = va !== null && vb !== null && (highBetter ? va > vb : va < vb);
+        const bWin = va !== null && vb !== null && (highBetter ? vb > va : vb < va);
+        return `
+          <div class="cmp-row">
+            <div class="cmp-left ${aWin ? "win" : ""}">${dec === 0 ? fmtInt(va) : fmt(va, dec)}</div>
+            <div class="cmp-mid">${lbl}</div>
+            <div class="cmp-right ${bWin ? "win" : ""}">${dec === 0 ? fmtInt(vb) : fmt(vb, dec)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+    ["cPlayerA", "cPlayerB", "cSeason"].forEach(id => document.getElementById(id).addEventListener("change", renderComparePage));
+
+    function renderVerifyPage() {
+      const dq = D.dq;
+      document.getElementById("dqCards").innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Matches Audited</div><div class="kpi-value">${fmtInt(dq.total_matches)}</div><div class="kpi-sub">${dq.seasons_count} Seasons (${dq.season_range})</div></div>
+        <div class="kpi-card cyan"><div class="kpi-label">Super Overs Filtered</div><div class="kpi-value">${dq.super_over_deliveries}</div><div class="kpi-sub">Across ${dq.super_over_matches} Super Over matches</div></div>
+        <div class="kpi-card purple"><div class="kpi-label">Retired Hurt Preserved</div><div class="kpi-value">${dq.retired_hurt_rows}</div><div class="kpi-sub">Kept as Not Out (6 Retired Out counted)</div></div>
+        <div class="kpi-card emerald"><div class="kpi-label">Zero-Ball Guards</div><div class="kpi-value">${dq.non_striker_zero_ball_innings}</div><div class="kpi-sub">Non-striker 0-ball inns • ${dq.bowling_zero_legal_ball_innings} 0-ball bowl</div></div>
+      `;
+      document.getElementById("verifTable").innerHTML = D.verification.map(v => `
+        <tr>
+          <td class="left"><strong>${v.player_name}</strong></td>
+          <td>${v.innings_batted}</td><td>${v.not_outs}</td><td>${v.dismissals}</td>
+          <td>${fmtInt(v.computed_runs)} / ${fmtInt(v.official_runs)}</td>
+          <td>${fmt(v.computed_bat_avg)} / ${fmt(v.official_bat_avg)}</td>
+          <td>${fmt(v.computed_strike_rate)} / ${fmt(v.official_strike_rate)}</td>
+          <td>${v.computed_wickets} / ${v.official_wickets}</td>
+          <td>${fmt(v.computed_economy)} / ${fmt(v.official_economy)}</td>
+          <td><span class="badge emerald">${v.all_checks_passed ? "PASS" : "FAIL"}</span></td>
+        </tr>
+      `).join("");
+    }
+
+    renderPlayerPage();
+    renderSeasonPage();
+    renderComparePage();
+    renderVerifyPage();
+  </script>
+</body>
+</html>

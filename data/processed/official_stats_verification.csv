@@ -1,0 +1,6 @@
+player_name,innings_batted,not_outs,dismissals,computed_runs,official_runs,balls_faced,computed_bat_avg,official_bat_avg,computed_strike_rate,official_strike_rate,balls_bowled,computed_wickets,official_wickets,computed_economy,official_economy,all_checks_passed
+V Kohli,275,44,231,9336,9336,6926,40.42,40.42,134.8,134.8,251,4,4,8.8,8.8,True
+RG Sharma,276,31,245,7329,7329,5514,29.91,29.91,132.92,132.92,339,15,15,8.02,8.02,True
+MS Dhoni,242,100,142,5439,5439,3957,38.3,38.3,137.45,137.45,0,0,0,,,True
+JJ Bumrah,33,25,8,75,75,86,9.38,9.38,87.21,87.21,3631,187,187,7.34,7.34,True
+YS Chahal,20,13,7,37,37,86,5.29,5.29,43.02,43.02,4037,233,233,8.05,8.05,True

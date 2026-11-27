@@ -1,0 +1,211 @@
+// =============================================================================
+// measures.dax — Complete DAX Measures for IPL Player Performance Dashboard
+// Create a calculated table `_Measures = { BLANK() }` and organize into folders.
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// 1. BATTING MEASURES (with DIVIDE guards for 0-dismissal / 0-ball edges)
+// -----------------------------------------------------------------------------
+Bat Innings = COUNTROWS(fact_player_match_batting)
+
+Bat Not Outs = SUM(fact_player_match_batting[is_not_out])
+
+Bat Dismissals = SUM(fact_player_match_batting[is_dismissed])
+
+Bat Runs = SUM(fact_player_match_batting[runs_scored])
+
+Bat Balls Faced = SUM(fact_player_match_batting[balls_faced])
+
+Bat Average =
+DIVIDE(
+    [Bat Runs],
+    [Bat Dismissals],
+    BLANK()
+)
+
+Bat Strike Rate =
+DIVIDE(
+    [Bat Runs] * 100,
+    [Bat Balls Faced],
+    BLANK()
+)
+
+Bat Fours = SUM(fact_player_match_batting[fours])
+
+Bat Sixes = SUM(fact_player_match_batting[sixes])
+
+Bat Boundary Pct =
+DIVIDE(
+    ([Bat Fours] * 4 + [Bat Sixes] * 6) * 100,
+    [Bat Runs],
+    BLANK()
+)
+
+Bat Dot Ball Pct =
+DIVIDE(
+    SUM(fact_player_match_batting[dot_balls_faced]) * 100,
+    [Bat Balls Faced],
+    BLANK()
+)
+
+Bat 50s =
+COUNTROWS(
+    FILTER(
+        fact_player_match_batting,
+        fact_player_match_batting[runs_scored] >= 50 &&
+        fact_player_match_batting[runs_scored] < 100
+    )
+)
+
+Bat 100s =
+COUNTROWS(
+    FILTER(
+        fact_player_match_batting,
+        fact_player_match_batting[runs_scored] >= 100
+    )
+)
+
+Bat Highest Score Label =
+VAR TopInning =
+    TOPN(
+        1,
+        fact_player_match_batting,
+        fact_player_match_batting[runs_scored], DESC,
+        fact_player_match_batting[is_not_out], DESC,
+        fact_player_match_batting[balls_faced], ASC
+    )
+VAR MaxRuns = MAXX(TopInning, fact_player_match_batting[runs_scored])
+VAR IsNO    = MAXX(TopInning, fact_player_match_batting[is_not_out])
+RETURN
+IF(
+    ISBLANK(MaxRuns),
+    BLANK(),
+    FORMAT(MaxRuns, "0") & IF(IsNO = 1, "*", "")
+)
+
+// -----------------------------------------------------------------------------
+// 2. BOWLING MEASURES (Legal deliveries exclude wides & no-balls)
+// -----------------------------------------------------------------------------
+Bowl Innings = COUNTROWS(fact_player_match_bowling)
+
+Bowl Legal Balls = SUM(fact_player_match_bowling[legal_balls_bowled])
+
+Bowl Overs Label =
+VAR Balls = [Bowl Legal Balls]
+RETURN
+IF(
+    Balls = 0 || ISBLANK(Balls),
+    "0.0",
+    FORMAT(QUOTIENT(Balls, 6), "0") & "." & FORMAT(MOD(Balls, 6), "0")
+)
+
+Bowl Runs Conceded = SUM(fact_player_match_bowling[runs_conceded])
+
+Bowl Wickets = SUM(fact_player_match_bowling[wickets])
+
+Bowl Maidens = SUM(fact_player_match_bowling[maidens])
+
+Bowl Economy =
+DIVIDE(
+    [Bowl Runs Conceded],
+    DIVIDE([Bowl Legal Balls], 6, BLANK()),
+    BLANK()
+)
+
+Bowl Average =
+DIVIDE(
+    [Bowl Runs Conceded],
+    [Bowl Wickets],
+    BLANK()
+)
+
+Bowl Strike Rate =
+DIVIDE(
+    [Bowl Legal Balls],
+    [Bowl Wickets],
+    BLANK()
+)
+
+Bowl 4W Hauls =
+COUNTROWS(
+    FILTER(fact_player_match_bowling, fact_player_match_bowling[wickets] >= 4)
+)
+
+Bowl Best Figures =
+VAR TopSpell =
+    TOPN(
+        1,
+        fact_player_match_bowling,
+        fact_player_match_bowling[wickets], DESC,
+        fact_player_match_bowling[runs_conceded], ASC
+    )
+VAR W = MAXX(TopSpell, fact_player_match_bowling[wickets])
+VAR R = MAXX(TopSpell, fact_player_match_bowling[runs_conceded])
+RETURN
+IF(ISBLANK(W), BLANK(), FORMAT(W, "0") & "/" & FORMAT(R, "0"))
+
+// -----------------------------------------------------------------------------
+// 3. RANKING MEASURES (Competition SKIP Rank vs DENSE Rank for Tie Handling)
+// -----------------------------------------------------------------------------
+Bat Runs Rank (Competition) =
+IF(
+    ISINSCOPE(dim_player[player_name]) && NOT(ISBLANK([Bat Runs])),
+    RANKX(ALLSELECTED(dim_player[player_name]), [Bat Runs], , DESC, SKIP)
+)
+
+Bat Runs Rank (Dense) =
+IF(
+    ISINSCOPE(dim_player[player_name]) && NOT(ISBLANK([Bat Runs])),
+    RANKX(ALLSELECTED(dim_player[player_name]), [Bat Runs], , DESC, DENSE)
+)
+
+Bowl Wickets Rank (Competition) =
+IF(
+    ISINSCOPE(dim_player[player_name]) && NOT(ISBLANK([Bowl Wickets])),
+    RANKX(ALLSELECTED(dim_player[player_name]), [Bowl Wickets], , DESC, SKIP)
+)
+
+Bowl Wickets Rank (Dense) =
+IF(
+    ISINSCOPE(dim_player[player_name]) && NOT(ISBLANK([Bowl Wickets])),
+    RANKX(ALLSELECTED(dim_player[player_name]), [Bowl Wickets], , DESC, DENSE)
+)
+
+// -----------------------------------------------------------------------------
+// 4. PLAYER COMPARISON PAGE (Disconnected Slicer Tables: dim_player_A, dim_player_B)
+// -----------------------------------------------------------------------------
+Player A Runs =
+CALCULATE(
+    [Bat Runs],
+    TREATAS(VALUES(dim_player_A[player_id]), fact_player_match_batting[player_id])
+)
+
+Player B Runs =
+CALCULATE(
+    [Bat Runs],
+    TREATAS(VALUES(dim_player_B[player_id]), fact_player_match_batting[player_id])
+)
+
+Player A Bat Avg =
+CALCULATE(
+    [Bat Average],
+    TREATAS(VALUES(dim_player_A[player_id]), fact_player_match_batting[player_id])
+)
+
+Player B Bat Avg =
+CALCULATE(
+    [Bat Average],
+    TREATAS(VALUES(dim_player_B[player_id]), fact_player_match_batting[player_id])
+)
+
+Player A Wickets =
+CALCULATE(
+    [Bowl Wickets],
+    TREATAS(VALUES(dim_player_A[player_id]), fact_player_match_bowling[player_id])
+)
+
+Player B Wickets =
+CALCULATE(
+    [Bowl Wickets],
+    TREATAS(VALUES(dim_player_B[player_id]), fact_player_match_bowling[player_id])
+)
